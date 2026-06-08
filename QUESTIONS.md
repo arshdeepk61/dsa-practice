@@ -318,6 +318,148 @@ int climbStairs(int n) {
 
 ---
 
+## BACKTRACKING / TRIE / UNION-FIND
+
+### Q19. Generate all subsets of an array
+`[1,2,3]` → `[[],[1],[1,2],[1,2,3],[1,3],[2],[2,3],[3]]`.
+<details><summary>Show Answer (Backtracking)</summary>
+
+```java
+List<List<Integer>> subsets(int[] nums) {
+    List<List<Integer>> res = new ArrayList<>();
+    backtrack(nums, 0, new ArrayList<>(), res);
+    return res;
+}
+void backtrack(int[] nums, int start, List<Integer> path, List<List<Integer>> res) {
+    res.add(new ArrayList<>(path));              // record current subset
+    for (int i = start; i < nums.length; i++) {
+        path.add(nums[i]);                       // choose
+        backtrack(nums, i + 1, path, res);       // explore
+        path.remove(path.size() - 1);            // un-choose
+    }
+}
+```
+**O(2ⁿ) subsets** — listing everything is inherently exponential.
+</details>
+
+### Q20. Generate all permutations of an array
+`[1,2,3]` → 6 orderings.
+<details><summary>Show Answer (Backtracking with used[])</summary>
+
+```java
+List<List<Integer>> permute(int[] nums) {
+    List<List<Integer>> res = new ArrayList<>();
+    backtrack(nums, new boolean[nums.length], new ArrayList<>(), res);
+    return res;
+}
+void backtrack(int[] nums, boolean[] used, List<Integer> path, List<List<Integer>> res) {
+    if (path.size() == nums.length) { res.add(new ArrayList<>(path)); return; }
+    for (int i = 0; i < nums.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;  path.add(nums[i]);             // choose
+        backtrack(nums, used, path, res);               // explore
+        used[i] = false; path.remove(path.size() - 1);  // un-choose
+    }
+}
+```
+**O(n!) permutations.**
+</details>
+
+### Q21. Letter combinations of a phone number
+`"23"` → `["ad","ae","af","bd","be","bf","cd","ce","cf"]` (2=abc, 3=def).
+<details><summary>Show Answer (Backtracking)</summary>
+
+```java
+String[] MAP = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+List<String> letterCombinations(String digits) {
+    List<String> res = new ArrayList<>();
+    if (digits.isEmpty()) return res;
+    backtrack(digits, 0, new StringBuilder(), res);
+    return res;
+}
+void backtrack(String digits, int idx, StringBuilder path, List<String> res) {
+    if (idx == digits.length()) { res.add(path.toString()); return; }
+    for (char c : MAP[digits.charAt(idx) - '0'].toCharArray()) {
+        path.append(c);                                 // choose
+        backtrack(digits, idx + 1, path, res);          // explore
+        path.deleteCharAt(path.length() - 1);           // un-choose
+    }
+}
+```
+</details>
+
+### Q22. Implement a Trie (insert / search / startsWith)
+<details><summary>Show Answer (Trie)</summary>
+
+```java
+class TrieNode { TrieNode[] children = new TrieNode[26]; boolean isWord; }
+class Trie {
+    private final TrieNode root = new TrieNode();
+    void insert(String w) {
+        TrieNode n = root;
+        for (char c : w.toCharArray()) {
+            int i = c - 'a';
+            if (n.children[i] == null) n.children[i] = new TrieNode();
+            n = n.children[i];
+        }
+        n.isWord = true;
+    }
+    boolean search(String w)       { TrieNode n = walk(w); return n != null && n.isWord; }
+    boolean startsWith(String p)   { return walk(p) != null; }
+    private TrieNode walk(String s) {
+        TrieNode n = root;
+        for (char c : s.toCharArray()) { n = n.children[c - 'a']; if (n == null) return null; }
+        return n;
+    }
+}
+```
+**O(length of word)** per operation.
+</details>
+
+### Q23. Number of connected components in an undirected graph
+`n=5, edges=[[0,1],[1,2],[3,4]]` → 2 components: `{0,1,2}` and `{3,4}`.
+<details><summary>Show Answer (Union-Find)</summary>
+
+```java
+int countComponents(int n, int[][] edges) {
+    int[] parent = new int[n];
+    for (int i = 0; i < n; i++) parent[i] = i;
+    int count = n;
+    for (int[] e : edges) {
+        int ra = find(parent, e[0]), rb = find(parent, e[1]);
+        if (ra != rb) { parent[ra] = rb; count--; }   // merge → one fewer group
+    }
+    return count;
+}
+int find(int[] parent, int x) {
+    while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }  // path compression
+    return x;
+}
+```
+**~O(n + edges)** with path compression. (Could also solve with BFS/DFS + visited.)
+</details>
+
+### Q24. Detect a cycle in an undirected graph
+<details><summary>Show Answer (Union-Find)</summary>
+
+```java
+boolean hasCycle(int n, int[][] edges) {
+    int[] parent = new int[n];
+    for (int i = 0; i < n; i++) parent[i] = i;
+    for (int[] e : edges) {
+        int ra = find(parent, e[0]), rb = find(parent, e[1]);
+        if (ra == rb) return true;       // both ends already in same set → edge closes a cycle
+        parent[ra] = rb;
+    }
+    return false;
+}
+```
+**Key idea:** if an edge connects two nodes that are *already* in the same group, that
+edge forms a cycle.
+</details>
+
+---
+
 ## THEORY (likely spoken questions)
 
 <details><summary>Array vs LinkedList?</summary>
@@ -350,4 +492,28 @@ cycle detection, connected components.
 Stable = equal elements keep their original relative order. `Arrays.sort` on objects
 (and `Collections.sort`) is stable (merge sort). `Arrays.sort` on primitives is not
 (dual-pivot quicksort) but it doesn't matter for primitives.
+</details>
+
+<details><summary>Backtracking vs Dynamic Programming?</summary>
+Both explore choices. Backtracking <b>lists all valid answers</b> (subsets, permutations,
+board configs) by choose → recurse → un-choose, and is usually exponential. DP <b>counts
+or optimizes</b> (min/max/number of ways) and reuses overlapping sub-answers (memo/table).
+</details>
+
+<details><summary>Why use a Trie instead of a HashSet of words?</summary>
+A HashSet answers "is this exact word present?" fast, but can't answer "is there any word
+with this <i>prefix</i>?" without scanning all words. A Trie shares common prefixes, so
+prefix queries (autocomplete) are O(prefix length). Cost: more memory (a node per letter).
+</details>
+
+<details><summary>Union-Find vs BFS/DFS for connectivity?</summary>
+Use Union-Find when edges arrive incrementally and you repeatedly ask "are X and Y
+connected now?" — each query is ~O(1) with path compression + union by rank. Use BFS/DFS
+when you have the whole graph at once and need actual paths or level distances.
+</details>
+
+<details><summary>What do "path compression" and "union by rank" do?</summary>
+They keep the Union-Find trees flat. Path compression points nodes directly at the root
+during find(); union by rank attaches the shorter tree under the taller one. Together they
+make each operation effectively O(1) (inverse-Ackermann, &lt;5 for any real n).
 </details>

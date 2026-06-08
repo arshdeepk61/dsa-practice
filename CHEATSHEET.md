@@ -363,7 +363,169 @@ Steps to solve a DP: **(1)** define what `dp[i]` means, **(2)** find the recurre
 
 ---
 
-## 15. How to attack ANY interview problem (script)
+## 15. Backtracking — pattern
+
+**Backtracking = try a choice, recurse, then UNDO the choice and try the next one.**
+It explores *all* possibilities by building a partial answer step by step. Use it for
+"generate **all** combinations / permutations / subsets", "solve a maze / Sudoku / N-Queens".
+
+The skeleton is always the same:
+```java
+void backtrack(State current, Result result) {
+    if (isComplete(current)) { result.add(copyOf(current)); return; }  // found one
+    for (Choice choice : choices(current)) {
+        apply(choice, current);          // 1. choose
+        backtrack(current, result);      // 2. explore (recurse)
+        undo(choice, current);           // 3. UN-choose (this is the "back" in backtracking)
+    }
+}
+```
+
+**Subsets** of `[1,2,3]` → `[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]`:
+```java
+List<List<Integer>> subsets(int[] nums) {
+    List<List<Integer>> res = new ArrayList<>();
+    backtrack(nums, 0, new ArrayList<>(), res);
+    return res;
+}
+void backtrack(int[] nums, int start, List<Integer> path, List<List<Integer>> res) {
+    res.add(new ArrayList<>(path));            // every node is a valid subset
+    for (int i = start; i < nums.length; i++) {
+        path.add(nums[i]);                     // choose
+        backtrack(nums, i + 1, path, res);     // explore (i+1 → no reuse)
+        path.remove(path.size() - 1);          // un-choose
+    }
+}
+```
+
+**Permutations** of `[1,2,3]` (order matters, use a `used[]` flag):
+```java
+void permute(int[] nums, boolean[] used, List<Integer> path, List<List<Integer>> res) {
+    if (path.size() == nums.length) { res.add(new ArrayList<>(path)); return; }
+    for (int i = 0; i < nums.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;  path.add(nums[i]);          // choose
+        permute(nums, used, path, res);              // explore
+        used[i] = false; path.remove(path.size()-1); // un-choose
+    }
+}
+```
+Cost is high (subsets `O(2ⁿ)`, permutations `O(n!)`) — that's expected; you're listing
+*everything*. **Prune** early (skip choices that can't work) to go faster.
+
+> Backtracking vs DP: both explore choices. Backtracking **lists all answers**;
+> DP **counts or optimizes** and reuses overlapping sub-answers.
+
+---
+
+## 16. Trie (prefix tree) — pattern
+
+A **Trie** stores strings by their letters along a path from the root. Great for
+"autocomplete", "does any word start with this prefix?", "dictionary / spell-check".
+Lookup is `O(length of word)` — independent of how many words you stored.
+
+```
+insert "cat","car","dog":
+        root
+       /    \
+      c      d
+      |      |
+      a      o
+     / \     |
+    t   r    g     (nodes marked * are end-of-word)
+    *   *    *
+```
+
+```java
+class TrieNode {
+    TrieNode[] children = new TrieNode[26];   // one slot per lowercase letter
+    boolean isWord;                           // true if a word ends here
+}
+class Trie {
+    private final TrieNode root = new TrieNode();
+
+    void insert(String word) {
+        TrieNode node = root;
+        for (char c : word.toCharArray()) {
+            int i = c - 'a';
+            if (node.children[i] == null) node.children[i] = new TrieNode();
+            node = node.children[i];
+        }
+        node.isWord = true;
+    }
+
+    boolean search(String word)       { TrieNode n = walk(word); return n != null && n.isWord; }
+    boolean startsWith(String prefix) { return walk(prefix) != null; }
+
+    private TrieNode walk(String s) {                 // follow the path, or null if it breaks
+        TrieNode node = root;
+        for (char c : s.toCharArray()) {
+            node = node.children[c - 'a'];
+            if (node == null) return null;
+        }
+        return node;
+    }
+}
+```
+**Why not a HashSet?** A set answers "is this *exact* word present?" fast too — but it
+**can't** answer "is there any word with this *prefix*?" without scanning everything.
+The trie shares prefixes, so prefix queries are cheap.
+
+---
+
+## 17. Union-Find (Disjoint Set Union, DSU) — pattern
+
+**Union-Find groups items into sets and answers "are these two in the same group?" fast.**
+Use it for "count connected components", "detect a cycle in an undirected graph",
+"are these two accounts/people connected?", "Kruskal's minimum spanning tree".
+
+Two operations: **find(x)** = which group is x in (its root), **union(a,b)** = merge two groups.
+```java
+class UnionFind {
+    private final int[] parent, rank;
+    private int count;                       // number of separate groups
+
+    UnionFind(int n) {
+        parent = new int[n];
+        rank   = new int[n];
+        count  = n;                          // everyone starts in their own group
+        for (int i = 0; i < n; i++) parent[i] = i;
+    }
+
+    int find(int x) {                        // root of x's group, with path compression
+        if (parent[x] != x) parent[x] = find(parent[x]);   // flatten the tree as we go
+        return parent[x];
+    }
+
+    void union(int a, int b) {
+        int ra = find(a), rb = find(b);
+        if (ra == rb) return;                // already together
+        if (rank[ra] < rank[rb]) { int t = ra; ra = rb; rb = t; }  // attach smaller under bigger
+        parent[rb] = ra;
+        if (rank[ra] == rank[rb]) rank[ra]++;
+        count--;                             // two groups became one
+    }
+
+    boolean connected(int a, int b) { return find(a) == find(b); }
+    int groups() { return count; }
+}
+```
+With **path compression + union by rank**, each operation is ~`O(1)` (technically the
+inverse-Ackermann function α(n), which is < 5 for any real input).
+
+**Example — count connected components of a graph with `n` nodes and some edges:**
+```java
+UnionFind uf = new UnionFind(n);
+for (int[] e : edges) uf.union(e[0], e[1]);
+int components = uf.groups();
+```
+
+> When BFS/DFS vs Union-Find? Use Union-Find when edges arrive **incrementally** and you
+> keep asking "connected yet?". Use BFS/DFS when you have the whole graph and want paths/levels.
+
+---
+
+## 18. How to attack ANY interview problem (script)
 
 1. **Repeat** the problem back; ask about edge cases (empty? duplicates? negatives? size?).
 2. **Examples** — write one small input/output by hand.
@@ -377,7 +539,7 @@ Steps to solve a DP: **(1)** define what `dp[i]` means, **(2)** find the recurre
 
 ---
 
-## 16. Pattern → trigger words (memorize this table)
+## 19. Pattern → trigger words (memorize this table)
 
 | If the problem says... | Reach for |
 |------------------------|-----------|
@@ -391,6 +553,9 @@ Steps to solve a DP: **(1)** define what `dp[i]` means, **(2)** find the recurre
 | "sorted" + "find / position / min X such that" | **Binary search** |
 | "number of ways", "min/max with choices" | **Dynamic programming** |
 | "tree", "BST", "depth", "traversal" | **Recursion / DFS / BFS** |
+| "all combinations / permutations / subsets", "generate every", "maze / Sudoku / N-Queens" | **Backtracking** |
+| "prefix", "autocomplete", "starts with", "dictionary of words" | **Trie** |
+| "connected components", "are X and Y connected", "merge groups", "cycle (undirected)" | **Union-Find (DSU)** |
 
 ---
 

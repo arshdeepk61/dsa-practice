@@ -47,6 +47,32 @@ public class DsaExamples {
 
         line("11. Recursion — factorial");
         System.out.println(factorial(5)); // 120
+
+        line("12. Backtracking — all subsets of [1,2,3]");
+        System.out.println(subsets(new int[]{1, 2, 3}));
+        // [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]
+
+        line("12b. Backtracking — all permutations of [1,2,3]");
+        System.out.println(permutations(new int[]{1, 2, 3}));
+        // [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
+
+        line("13. Trie — insert cat/car/dog, query");
+        Trie trie = new Trie();
+        trie.insert("cat"); trie.insert("car"); trie.insert("dog");
+        System.out.println("search(car)=" + trie.search("car")
+                + " search(ca)=" + trie.search("ca")
+                + " startsWith(ca)=" + trie.startsWith("ca")
+                + " startsWith(z)=" + trie.startsWith("z"));
+        // search(car)=true search(ca)=false startsWith(ca)=true startsWith(z)=false
+
+        line("14. Union-Find — connected components of 6 nodes");
+        // edges: 0-1, 1-2, 3-4  → groups {0,1,2} {3,4} {5} = 3 components
+        UnionFind uf = new UnionFind(6);
+        uf.union(0, 1); uf.union(1, 2); uf.union(3, 4);
+        System.out.println("groups=" + uf.groups()
+                + " connected(0,2)=" + uf.connected(0, 2)
+                + " connected(0,5)=" + uf.connected(0, 5));
+        // groups=3 connected(0,2)=true connected(0,5)=false
     }
 
     // ---- 1. HashMap ----
@@ -206,6 +232,100 @@ public class DsaExamples {
     static long factorial(int n) {
         if (n <= 1) return 1;
         return n * factorial(n - 1);
+    }
+
+    // ---- 12. Backtracking ----
+    static List<List<Integer>> subsets(int[] nums) {
+        List<List<Integer>> res = new ArrayList<>();
+        subsetBacktrack(nums, 0, new ArrayList<>(), res);
+        return res;
+    }
+
+    static void subsetBacktrack(int[] nums, int start, List<Integer> path, List<List<Integer>> res) {
+        res.add(new ArrayList<>(path));                 // every node is a valid subset
+        for (int i = start; i < nums.length; i++) {
+            path.add(nums[i]);                          // choose
+            subsetBacktrack(nums, i + 1, path, res);    // explore (i+1 → no reuse)
+            path.remove(path.size() - 1);               // un-choose
+        }
+    }
+
+    static List<List<Integer>> permutations(int[] nums) {
+        List<List<Integer>> res = new ArrayList<>();
+        permuteBacktrack(nums, new boolean[nums.length], new ArrayList<>(), res);
+        return res;
+    }
+
+    static void permuteBacktrack(int[] nums, boolean[] used, List<Integer> path, List<List<Integer>> res) {
+        if (path.size() == nums.length) { res.add(new ArrayList<>(path)); return; }
+        for (int i = 0; i < nums.length; i++) {
+            if (used[i]) continue;
+            used[i] = true;  path.add(nums[i]);                 // choose
+            permuteBacktrack(nums, used, path, res);            // explore
+            used[i] = false; path.remove(path.size() - 1);      // un-choose
+        }
+    }
+
+    // ---- 13. Trie ----
+    static class TrieNode {
+        TrieNode[] children = new TrieNode[26];
+        boolean isWord;
+    }
+
+    static class Trie {
+        private final TrieNode root = new TrieNode();
+
+        void insert(String word) {
+            TrieNode node = root;
+            for (char c : word.toCharArray()) {
+                int i = c - 'a';
+                if (node.children[i] == null) node.children[i] = new TrieNode();
+                node = node.children[i];
+            }
+            node.isWord = true;
+        }
+
+        boolean search(String word)       { TrieNode n = walk(word); return n != null && n.isWord; }
+        boolean startsWith(String prefix) { return walk(prefix) != null; }
+
+        private TrieNode walk(String s) {
+            TrieNode node = root;
+            for (char c : s.toCharArray()) {
+                node = node.children[c - 'a'];
+                if (node == null) return null;
+            }
+            return node;
+        }
+    }
+
+    // ---- 14. Union-Find ----
+    static class UnionFind {
+        private final int[] parent, rank;
+        private int count;
+
+        UnionFind(int n) {
+            parent = new int[n];
+            rank   = new int[n];
+            count  = n;
+            for (int i = 0; i < n; i++) parent[i] = i;
+        }
+
+        int find(int x) {
+            if (parent[x] != x) parent[x] = find(parent[x]);   // path compression
+            return parent[x];
+        }
+
+        void union(int a, int b) {
+            int ra = find(a), rb = find(b);
+            if (ra == rb) return;
+            if (rank[ra] < rank[rb]) { int t = ra; ra = rb; rb = t; }
+            parent[rb] = ra;
+            if (rank[ra] == rank[rb]) rank[ra]++;
+            count--;
+        }
+
+        boolean connected(int a, int b) { return find(a) == find(b); }
+        int groups() { return count; }
     }
 
     static void line(String title) {
